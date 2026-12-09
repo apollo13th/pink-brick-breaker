@@ -32,4 +32,3 @@ Some bricks drop a power-up. Catch it with the paddle.
 
 - `brick-breaker.html` is the whole game.
 - `index.html` sends the GitHub Pages address straight to the game.
-- `100_DAYS_SWIFTUI.playground` is older Swift practice from before the game, kept for reference.

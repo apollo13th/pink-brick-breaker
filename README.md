@@ -2,7 +2,7 @@
 
 A neon brick breaker game for the browser, built with Claude. It runs from one HTML file with no installs, and it works with a mouse, a keyboard, or touch on a phone.
 
-**Play it:** https://apollo13th.github.io/brick-breaker-project/
+**Play it:** https://apollo13th.github.io/pink-brick-breaker/
 
 ## How to play
 

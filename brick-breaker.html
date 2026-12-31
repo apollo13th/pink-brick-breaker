@@ -218,6 +218,8 @@
   const PADDLE_FOLLOW = 18;   // max px/frame the paddle glides toward a far touch (no teleport)
   const BALL_R = 7;
   const BASE_SPD = 5.2, SPD_MAX = 11, SPD_GAIN = 1.015;
+  const CLASSIC_TOP = 13, CLASSIC_RAMP = 60;   // speed with 5 bricks left / bricks left when the ramp starts
+  const CATCH_UP = 1.06;                       // Endless: most a slow ball gains per hit toward curSpeed()
   const TRAIL_LEN = 7;   // how many past positions the ball trail remembers
 
   const COLS = 9, ROWS = 6;
@@ -343,13 +345,17 @@
   }
 
   function curSpeed() {
-    if (!classic) return BASE_SPD + (level - 1) * 0.4;
+    const remaining = bricks.filter(brick => brick.alive).length;
+    if (!classic) {
+      // Each level starts faster, then climbs to SPD_MAX as its bricks go.
+      const base = BASE_SPD + (level - 1) * 0.4;
+      return base + Math.max(0, SPD_MAX - base) * (1 - remaining / bricks.length);
+    }
 
     // Preserve the opening ramp, then speed up the longer trips across an empty board.
-    const remaining = bricks.filter(brick => brick.alive).length;
     const opening = Math.min(7.5, BASE_SPD * SPD_GAIN ** (bricks.length - remaining));
-    const progress = Math.max(0, Math.min(1, (40 - remaining) / 35));
-    return opening * (1 + 0.4 * progress);
+    const progress = Math.max(0, Math.min(1, (CLASSIC_RAMP - remaining) / (CLASSIC_RAMP - 5)));
+    return opening + (CLASSIC_TOP - opening) * progress;
   }
 
   // ── Game lifecycle ────────────────────────────────────────────────
@@ -537,8 +543,10 @@
 
   function nudge(b) {
     const cur = Math.hypot(b.vx, b.vy);
-    if (cur === 0 || cur >= SPD_MAX) return;
-    const nxt = classic ? curSpeed() : Math.min(cur * SPD_GAIN, SPD_MAX);
+    if (cur === 0 || (!classic && cur >= SPD_MAX)) return;
+    // Endless eases toward the target so Slow still lasts a few hits.
+    const nxt = classic ? curSpeed()
+      : Math.min(SPD_MAX, Math.max(cur * SPD_GAIN, Math.min(cur * CATCH_UP, curSpeed())));
     b.vx = (b.vx / cur) * nxt;
     b.vy = (b.vy / cur) * nxt;
   }

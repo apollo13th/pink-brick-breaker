@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Brick Breaker</title>
+  <title>Pink Brick Breaker</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -128,15 +128,68 @@
       text-shadow: 0 0 8px rgba(255, 150, 220, 0.8);
     }
     #btnGo:active { background: #c0307a; }
+    #menu { display: none; text-align: center; }
+    .home #menu { display: block; }
+    .home > h1, .home #hud > div, .home #game, .home #pad,
+    .home #message, .home #hint { display: none; }
+    .home #btnSound { margin-top: 16px; padding: 12px 20px; font-size: 14px; }
+    #menu img { width: min(180px, 29vh); display: block; margin: auto; }
+    #menu h1 { font-size: clamp(18px, 5vw, 30px); letter-spacing: 4px; }
+    #menu strong { display: block; font-size: min(19vw, 12vh, 86px); line-height: 1; }
+    #play {
+      margin-top: min(4vh, 32px); padding: 14px 64px; border-radius: 30px;
+      border: 2px solid #ffcee9; background: #ff91d3; color: #280c37;
+      font: bold 22px monospace; letter-spacing: 4px; cursor: pointer;
+      box-shadow: 0 0 24px #ff58bc55;
+    }
+    #play:hover { background: #ffc0ea; }
+    body { min-height: 100dvh; background: radial-gradient(ellipse at 50% 30%, #320e33, #13091f 55%, #090514); }
+    body.home::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(circle, #ffb1e899 1px, transparent 1.6px) 0 0/137px 179px,
+                  radial-gradient(circle, #af8bff77 1px, transparent 1.5px) 0 0/89px 103px;
+      mask-image: linear-gradient(90deg, black, transparent 45%, transparent 55%, black);
+    }
+    #menu button { display:block; margin: 14px auto 0; width: min(76vw,276px); padding: 14px 0;
+      font: bold 19px monospace; letter-spacing: 3px; border-radius: 28px; cursor:pointer; }
+    #menu #play { margin-top: 32px; }
+    #endless { border: 1px solid #bb87ed; background:#241135; color:#edd1ff; }
+    #endless:hover { background:#432055; }
+    button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    #back { background:transparent; border:none; color:#ffc1eb; cursor:pointer; font: bold 13px monospace; padding:10px 4px; }
+    .home #back { display:none; }
+    #hud { width:min(96vw,480px); justify-content: space-between; gap:3px; letter-spacing:1px; }
+    .home #hud { justify-content:center; }
+    #hud > div { padding: 5px; border:0; background:none; }
+    #hud #livesEl { color:#ff82c5; font-size:16px; }
+    #game { width:min(480px,95vw,calc((100dvh - 200px)*.75)); border-color:#df89fd; }
+    #pad { width:min(96vw,440px); gap:10px; margin-top:10px; }
+    #pad button { flex:1; padding:10px 0; font: bold 18px monospace; }
+    #pad #btnGo { flex:1.6; font-size:15px; letter-spacing:1px; }
+    #hint { color:#ccacd9; letter-spacing:0; }
+    #message { letter-spacing:1px; margin-top:6px; }
+    @media(max-height:600px){
+      #menu img { width:18dvh; }
+      #menu #play, #menu button, .home #btnSound { margin-top:6px; padding:7px; }
+      #hint, body > h1, #message {display:none}
+      #game {width:min(94vw,calc((100dvh - 114px)*.75))}
+    }
   </style>
 </head>
-<body>
-  <h1>Brick&nbsp;Breaker</h1>
+<body class="home">
+  <main id="menu">
+    <img id="mascot" alt="">
+    <h1><strong>Pink</strong> Brick Breaker</h1>
+    <button id="play">PLAY CLASSIC</button>
+    <button id="endless">ENDLESS</button>
+  </main>
+  <h1 id="modeName">Classic</h1>
 
   <div id="hud">
+    <button id="back">‹ MENU</button>
     <div><span>SCORE </span><b id="scoreEl">0</b></div>
     <div><span>LEVEL </span><b id="levelEl">1</b></div>
-    <div><span>LIVES </span><b id="livesEl">3</b></div>
+    <div><b id="livesEl">3</b></div>
     <button id="btnSound" aria-label="Toggle sound">&#9834; ON</button>
   </div>
 
@@ -146,9 +199,9 @@
   <div id="hint">Move: mouse / arrows / ◀ ▶ &nbsp;|&nbsp; Launch: SPACE / tap</div>
 
   <div id="pad">
-    <button id="btnLeft">&#9664;</button>
+    <button id="btnLeft">◀︎</button>
     <button id="btnGo">LAUNCH</button>
-    <button id="btnRight">&#9654;</button>
+    <button id="btnRight">▶︎</button>
   </div>
 
   <script>
@@ -201,6 +254,7 @@
   function buzz(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
 
   // ── State ─────────────────────────────────────────────────────────
+  let classic = true;
   let state = 'idle';            // idle | ready | playing | dead | win
   let score = 0, lives = 3, level = 1;
   let paddle = { x: W / 2 - PADDLE_W / 2, w: PADDLE_W };
@@ -255,7 +309,18 @@
     return newBall(paddle.x + paddle.w / 2, PADDLE_Y - BALL_R - 1, 0, 0, false);
   }
 
+  function buildClassic() {
+    // Fixed 360px square with a 60px bank lane on each side.
+    const w = 48, h = 31.5, gap = 4;
+    return Array.from({ length: 70 }, (_, i) => {
+      const row = Math.floor(i / 7), col = i % 7;
+      return { row, col, x: 60 + col * (w + gap), y: 44 + row * (h + gap),
+        w, h, hp: 1, maxHp: 1, alive: true, bomb: false };
+    });
+  }
+
   function buildBricks(lvl) {
+    if (classic) return buildClassic();
     const list = [];
     const maxHp = Math.min(1 + Math.floor((lvl - 1) / 1), 4);
     for (let r = 0; r < ROWS; r++) {
@@ -326,10 +391,25 @@
     updateGoBtn();
   }
 
+  function playControl() {
+    if (state === 'paused' || (state === 'playing' && !aim)) {
+      state = state === 'paused' ? 'playing' : 'paused';
+      updateGoBtn();
+    } else launch();
+  }
+
   function launch() {
+    document.activeElement?.blur();
     if (state === 'idle' || state === 'dead' || state === 'win') {
+      if (state === 'idle') {
+        document.getElementById('modeName').textContent = classic ? 'Classic' : 'Endless';
+        frame = requestAnimationFrame(loop);
+      }
+      pointerX = null;
+      keys = {};
+      dragging = false;
+      document.body.classList.remove('home');
       startGame();
-      return;
     }
     // Fire an aimed shot from a ball stuck on the paddle (Aim power-up)
     if (aim) {
@@ -338,6 +418,8 @@
       b.vy = Math.sin(aim.angle) * aim.spd;
       b.launched = true;
       aim = null;
+      clearMsg();
+      updateGoBtn();
       bearReact('happy');
       playTone(520, 0.12, 'triangle');
       return;
@@ -346,7 +428,7 @@
       const b = balls[0];
       const spd = curSpeed();
       const hit = (b.x - paddle.x) / paddle.w;          // 0..1
-      const angle = -Math.PI / 2 + (hit - 0.5) * Math.PI * 0.6;
+      const angle = -Math.PI / 2 + (classic ? 0.31 : (hit - 0.5) * Math.PI * 0.6);
       b.vx = Math.cos(angle) * spd;
       b.vy = Math.sin(angle) * spd;
       b.launched = true;
@@ -448,7 +530,7 @@
   function nudge(b) {
     const cur = Math.hypot(b.vx, b.vy);
     if (cur === 0 || cur >= SPD_MAX) return;
-    const nxt = Math.min(cur * SPD_GAIN, SPD_MAX);
+    const nxt = Math.min(cur * SPD_GAIN, classic ? 7.5 : SPD_MAX);
     b.vx = (b.vx / cur) * nxt;
     b.vy = (b.vy / cur) * nxt;
   }
@@ -492,7 +574,7 @@
   }
 
   function spawnBreak(brick) {
-    const hue = HP_HUE[brick.maxHp] || 200;
+    const hue = (classic ? 330 : HP_HUE[brick.maxHp]) || 200;
     for (let i = 0, n = reduceMotion ? 5 : 14; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const s = 1.5 + Math.random() * 3.5;
@@ -634,6 +716,7 @@
           spawnBurst(b.x, b.y, 50, 10);
           bearReact('happy');
           playTone(360, 0.1, 'triangle');
+          updateGoBtn();
           showMsg('Aim with mouse / ◀ ▶, then LAUNCH');
         } else {
           const hit = (b.x - paddle.x) / paddle.w;        // 0..1
@@ -654,7 +737,7 @@
         if (circleRect(b.x, b.y, b.r, brick.x, brick.y, brick.w, brick.h)) {
           const phasing = fx.phase > 0;
           if (!phasing) { bounceRect(brick.x, brick.y, brick.w, brick.h, b); nudge(b); }
-          spawnBurst(b.x, b.y, HP_HUE[brick.maxHp] || 200, 4);
+          spawnBurst(b.x, b.y, (classic ? 330 : HP_HUE[brick.maxHp]) || 200, 4);
           brick.hp -= phasing ? brick.hp : 1;          // phase obliterates in one pass
           playTone(300 + combo * 18, 0.04, 'square', 0.035);
           if (brick.hp <= 0) {
@@ -663,8 +746,8 @@
             const gained = 10 * brick.maxHp * level + (combo - 1) * 5;
             score += gained;
             spawnBreak(brick);
-            maybeDropPowerup(brick);
-            addFloater('+' + gained, brick.x + brick.w / 2, brick.y + brick.h / 2, HP_HUE[brick.maxHp] || 270);
+            if (!classic) maybeDropPowerup(brick);
+            addFloater('+' + gained, brick.x + brick.w / 2, brick.y + brick.h / 2, (classic ? 330 : HP_HUE[brick.maxHp]) || 270);
             if (combo >= 3) addFloater('x' + combo, brick.x + brick.w / 2, brick.y - 6, 50);
             updateHUD();
             buzz(8);
@@ -685,6 +768,14 @@
 
     // Level cleared
     if (state === 'playing' && bricks.every(b => !b.alive)) {
+      if (classic) {
+        state = 'win';
+        bearReact('happy');
+        playTone(784, 0.3, 'triangle');
+        showMsg('All 70 bricks cleared!');
+        updateGoBtn();
+        return;
+      }
       level++;
       updateHUD();
       bearReact('happy');
@@ -772,7 +863,8 @@
     const mood = bear.life > 0 ? bear.type : 'idle';
     const t = bear.life;                              // reaction intensity 0..1
     ctx.globalAlpha = 0.09 + t * 0.10;
-    ctx.drawImage(getBearSprite(mood), 0, 0);
+    if (classic) ctx.drawImage(getBearSprite(mood), 120, 335, 240, 320);
+    else ctx.drawImage(getBearSprite(mood), 0, 0);
     ctx.globalAlpha = 1;
     if (t > 0) {                                      // live reaction halo
       ctx.save();
@@ -883,7 +975,7 @@
     const key = hue + '|' + L + '|' + dmg + '|' + (bomb ? 1 : 0);
     let spr = brickSprites.get(key);
     if (spr) return spr;
-    const w = BRICK_W, h = BRICK_H, ox = BRICK_PADPX, oy = BRICK_PADPX;
+    const w = classic ? 48 : BRICK_W, h = classic ? 31.5 : BRICK_H, ox = BRICK_PADPX, oy = BRICK_PADPX;
     spr = document.createElement('canvas');
     spr.width = Math.ceil(w + BRICK_PADPX * 2);
     spr.height = Math.ceil(h + BRICK_PADPX * 2);
@@ -893,7 +985,7 @@
     const grad = g.createLinearGradient(ox, oy, ox, oy + h);
     grad.addColorStop(0, `hsl(${hue}, 88%, ${L + 12}%)`);
     grad.addColorStop(0.5, `hsl(${hue}, 76%, ${L}%)`);
-    grad.addColorStop(1, `hsl(${hue}, 70%, ${L - 14}%)`);
+    grad.addColorStop(1, classic ? '#ff94cf' : `hsl(${hue}, 70%, ${L - 14}%)`);
     g.fillStyle = grad;
     g.beginPath(); g.roundRect(ox, oy, w, h, 5); g.fill();
     g.shadowBlur = 0;
@@ -914,7 +1006,8 @@
 
   function drawOverlay() {
     let title = '', sub = '', hue = 320;
-    if (state === 'idle')      { title = 'BRICK BREAKER'; sub = 'Press SPACE / tap LAUNCH'; hue = 320; }
+    if (state === 'paused') { title = 'PAUSED'; sub = 'Press Space or tap Resume'; }
+    else if (state === 'win') { title = 'CLASSIC CLEARED'; sub = 'Score ' + score + '  ·  70 / 70'; }
     else if (state === 'dead') { title = 'GAME OVER';     sub = 'Score ' + score + '  ·  LAUNCH to retry'; hue = 350; }
     else return;
 
@@ -985,8 +1078,8 @@
     for (const b of bricks) {
       if (!b.alive) continue;
       const alpha = 0.6 + 0.4 * (b.hp / b.maxHp);
-      const hue = b.bomb ? 18 : (HP_HUE[b.maxHp] || 270);
-      const L = b.bomb ? 56 : 72;
+      const hue = classic ? 330 : b.bomb ? 18 : (HP_HUE[b.maxHp] || 270);
+      const L = classic ? 81 : b.bomb ? 56 : 72;
       const spr = getBrickSprite(hue, L, b.maxHp - b.hp, b.bomb);
       ctx.globalAlpha = alpha;
       ctx.drawImage(spr, b.x - BRICK_PADPX, b.y - BRICK_PADPX);
@@ -1081,19 +1174,9 @@
       ctx.scale(1 + paddleHit * 0.12, 1 - paddleHit * 0.30);
       ctx.translate(-pcx, -pcy);
     }
-    if (fx.wide > 0) {
-      pg.addColorStop(0, '#80ffbe'); pg.addColorStop(1, '#30d880');
-      ctx.strokeStyle = '#b0ffe0';
-      ctx.shadowColor = 'rgba(80, 255, 160, 0.8)';
-    } else if (fx.narrow > 0) {
-      pg.addColorStop(0, '#ff8aaa'); pg.addColorStop(1, '#e03060');
-      ctx.strokeStyle = '#ffbbcc';
-      ctx.shadowColor = 'rgba(255, 100, 140, 0.8)';
-    } else {
-      pg.addColorStop(0, '#e090ff'); pg.addColorStop(1, '#a030d0');
-      ctx.strokeStyle = '#f0b8ff';
-      ctx.shadowColor = 'rgba(200, 100, 255, 0.8)';
-    }
+    pg.addColorStop(0, '#fff'); pg.addColorStop(1, '#f4f2ff');
+    ctx.strokeStyle = '#fff';
+    ctx.shadowColor = fx.wide ? '#66ffba' : fx.narrow ? '#ff4777' : '#ff95df';
     ctx.shadowBlur = 16;
     ctx.fillStyle = pg; ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -1176,35 +1259,50 @@
     ctx.restore();
 
     // Vignette + start/game-over splash sit above everything, steady (no shake)
-    drawVignette();
+    if (!classic) drawVignette();
     drawOverlay();
   }
 
-  function loop() {
-    update();
+  let frame, previous = 0, elapsed = 0;
+  function loop(now) {
+    const step = 1000 / 60;
+    elapsed += previous ? Math.min(now - previous, 80) : step;
+    previous = now;
+    while (elapsed >= step) {
+      update();
+      elapsed -= step;
+    }
     draw();
-    requestAnimationFrame(loop);
+    frame = requestAnimationFrame(loop);
   }
 
   // ── HUD / messages ────────────────────────────────────────────────
   function updateHUD() {
     document.getElementById('scoreEl').textContent = score;
     document.getElementById('levelEl').textContent = level;
-    document.getElementById('livesEl').textContent = Math.max(0, lives);
+    const lifeDisplay = document.getElementById('livesEl');
+    lifeDisplay.textContent = lives > 5 ? '♥ ×' + lives : '♥'.repeat(Math.max(0,lives));
+    lifeDisplay.setAttribute('aria-label', lives + ' lives');
   }
   function showMsg(m) { document.getElementById('message').textContent = m; }
   function clearMsg() { document.getElementById('message').textContent = ''; }
   function updateGoBtn() {
     const btn = document.getElementById('btnGo');
     if (state === 'dead') btn.textContent = 'RESTART';
-    else if (state === 'playing') btn.textContent = '·····';
+    else if (state === 'win') btn.textContent = 'REPLAY';
+    else if (state === 'paused') btn.textContent = 'RESUME';
+    else if (state === 'playing') btn.textContent = aim ? 'LAUNCH' : 'PAUSE';
     else btn.textContent = 'LAUNCH';
   }
 
   // ── Input ─────────────────────────────────────────────────────────
   document.addEventListener('keydown', e => {
+    if (e.key.startsWith('Arrow')) pointerX = null;
     keys[e.key] = true;
-    if (e.key === ' ') { e.preventDefault(); launch(); }
+    if (e.key === ' ' && e.target.tagName !== 'BUTTON') {
+      e.preventDefault();
+      if (!e.repeat) playControl();
+    }
   });
   document.addEventListener('keyup', e => { keys[e.key] = false; });
 
@@ -1225,7 +1323,8 @@
         dragging = false;
       }
     }
-    launch();
+    if (state === 'paused') playControl();
+    else launch();
   });
   canvas.addEventListener('pointermove', e => {
     e.preventDefault();
@@ -1249,11 +1348,12 @@
   btnRight.addEventListener('pointerdown',  e => { e.preventDefault(); hold('ArrowRight', true); });
   btnRight.addEventListener('pointerup',    e => { e.preventDefault(); hold('ArrowRight', false); });
   btnRight.addEventListener('pointerleave', () => hold('ArrowRight', false));
-  btnGo.addEventListener('pointerdown', e => { e.preventDefault(); launch(); });
+  btnGo.addEventListener('click', () => { btnGo.blur(); playControl(); });
 
   // Sound toggle
   const btnSound = document.getElementById('btnSound');
-  btnSound.addEventListener('click', () => {
+  btnSound.addEventListener('click', (e) => {
+    if (e.detail) btnSound.blur();
     soundOn = !soundOn;
     btnSound.innerHTML = soundOn ? '&#9834; ON' : '&#9834; OFF';
     btnSound.classList.toggle('off', !soundOn);
@@ -1268,10 +1368,23 @@
   document.addEventListener('keydown', resumeAudio);
 
   // ── Boot ──────────────────────────────────────────────────────────
-  startGame();
-  state = 'idle';
-  showMsg('Press SPACE or tap LAUNCH to start');
-  loop();
+  const portrait = document.createElement('canvas');
+  portrait.width = portrait.height = 360;
+  portrait.getContext('2d').drawImage(getBearSprite('idle'), -60, -120);
+  document.getElementById('mascot').src = portrait.toDataURL();
+  document.getElementById('play').addEventListener('click', launch);
+  document.getElementById('endless').addEventListener('click', () => {
+    classic = false;
+    launch();
+  });
+  document.getElementById('back').addEventListener('click', () => {
+    document.activeElement?.blur();
+    cancelAnimationFrame(frame);
+    state = 'idle';
+    classic = true;
+    previous = elapsed = 0;
+    document.body.classList.add('home');
+  });
   </script>
 </body>
 </html>

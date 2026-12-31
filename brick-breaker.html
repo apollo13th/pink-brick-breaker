@@ -342,7 +342,15 @@
     return list;
   }
 
-  function curSpeed() { return BASE_SPD + (level - 1) * 0.4; }
+  function curSpeed() {
+    if (!classic) return BASE_SPD + (level - 1) * 0.4;
+
+    // Preserve the opening ramp, then speed up the longer trips across an empty board.
+    const remaining = bricks.filter(brick => brick.alive).length;
+    const opening = Math.min(7.5, BASE_SPD * SPD_GAIN ** (bricks.length - remaining));
+    const progress = Math.max(0, Math.min(1, (40 - remaining) / 35));
+    return opening * (1 + 0.4 * progress);
+  }
 
   // ── Game lifecycle ────────────────────────────────────────────────
   function startGame() {
@@ -530,7 +538,7 @@
   function nudge(b) {
     const cur = Math.hypot(b.vx, b.vy);
     if (cur === 0 || cur >= SPD_MAX) return;
-    const nxt = Math.min(cur * SPD_GAIN, classic ? 7.5 : SPD_MAX);
+    const nxt = classic ? curSpeed() : Math.min(cur * SPD_GAIN, SPD_MAX);
     b.vx = (b.vx / cur) * nxt;
     b.vy = (b.vy / cur) * nxt;
   }
@@ -736,7 +744,7 @@
         if (!brick.alive) continue;
         if (circleRect(b.x, b.y, b.r, brick.x, brick.y, brick.w, brick.h)) {
           const phasing = fx.phase > 0;
-          if (!phasing) { bounceRect(brick.x, brick.y, brick.w, brick.h, b); nudge(b); }
+          if (!phasing) bounceRect(brick.x, brick.y, brick.w, brick.h, b);
           spawnBurst(b.x, b.y, (classic ? 330 : HP_HUE[brick.maxHp]) || 200, 4);
           brick.hp -= phasing ? brick.hp : 1;          // phase obliterates in one pass
           playTone(300 + combo * 18, 0.04, 'square', 0.035);
@@ -755,7 +763,10 @@
             if (brick.bomb) detonate(brick);
             else { shakeFrames = 4; shakeAmt = 2; }
           }
-          if (!phasing) break;                          // phase keeps plowing through
+          if (!phasing) {
+            nudge(b);
+            break;
+          }
         }
       }
     }
